@@ -113,3 +113,31 @@ $window.Dispose()
 `
 	require.NoError(t, runForm(body+exercise), "PowerShell/WinForms offline smoke test")
 }
+
+// TestDialogVisibility checks the first top-level window in the child process.
+func TestDialogVisibility(t *testing.T) {
+	const probe = `
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -Namespace NexTest -Name Windows -MemberDefinition '
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    public static extern bool IsWindowVisible(System.IntPtr hwnd);
+'
+$dialog = [Windows.Forms.Form]::new()
+$dialog.Text = "NexBird test"
+$dialog.StartPosition = 'Manual'
+$dialog.Location = [Drawing.Point]::new(-30000,-30000)
+$timer = [Windows.Forms.Timer]::new()
+$timer.Interval = 100
+$timer.Add_Tick({
+    $timer.Stop()
+    $script:visible = [NexTest.Windows]::IsWindowVisible($dialog.Handle)
+    $dialog.Close()
+})
+$timer.Start()
+[void]$dialog.ShowDialog()
+$timer.Dispose()
+$dialog.Dispose()
+if (!$script:visible) { throw 'The first dialog was hidden' }
+`
+	require.NoError(t, runForm(probe), "Windows must show the first dialog")
+}
