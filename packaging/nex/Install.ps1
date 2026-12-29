@@ -6,6 +6,11 @@ if (!$RoutesWithdrawn -or !$ExternalUpdatesFrozen) {
     throw 'Withdraw PLC routes and suspend external NetBird deployment before migrating'
 }
 Assert-Deployment
+if (Test-Path -LiteralPath $data) {
+    Update-Legacy
+    Write-Output 'Updated with existing policy and original backup intact.'
+    return
+}
 Assert-Official $client
 Assert-Official "$bin\netbird-ui.exe"
 foreach ($path in $data, $settings, $link) {

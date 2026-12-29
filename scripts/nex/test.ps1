@@ -5,7 +5,7 @@ Push-Location "$PSScriptRoot\..\.."
 $original = $env:GOOS, $env:GOARCH, $env:CGO_ENABLED
 try {
     $env:GOOS, $env:GOARCH, $env:CGO_ENABLED = 'windows', 'amd64', '0'
-    $packages = './nex/...', './client/firewall/uspfilter/forwarder', './client/internal/updater'
+    $packages = './nex/...', './packaging/nex', './client/firewall/uspfilter/forwarder', './client/internal/updater'
     go test -count=1 -tags devcert,nexbird @packages
     if ($LASTEXITCODE) { throw 'Windows tests failed' }
     go test -count=1 -tags devcert,nexbird -run 'TestRouteACL|TestFragment_RouteACL|TestNexBird' ./client/firewall/uspfilter

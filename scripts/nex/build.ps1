@@ -17,6 +17,30 @@ try {
     go build -mod=readonly -tags nexbird -trimpath -ldflags "$ld -H=windowsgui" -o "$out/NexBird.Settings.exe" ./nex/settings
     if ($LASTEXITCODE) { throw 'Settings build failed' }
 
+    $clientHash = (Get-FileHash "$out/netbird.exe").Hash.ToLowerInvariant()
+    $settingsHash = (Get-FileHash "$out/NexBird.Settings.exe").Hash.ToLowerInvariant()
+    $stage = Join-Path (Resolve-Path $out).Path ('build-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $stage | Out-Null
+    try {
+        Copy-Item 'packaging/nex/*.ps1','packaging/nex/forwarding.json','packaging/nex/launcher_windows.go' -Destination $stage
+        $sources = @("$stage/launcher_windows.go")
+        foreach ($mode in 'Uninstall','Install') {
+            if ($mode -eq 'Install') {
+                Copy-Item "$out/netbird.exe","$out/NexBird.Settings.exe" -Destination $stage
+                'package main','import "embed"','//go:embed netbird.exe NexBird.Settings.exe','var bundle embed.FS','func init() { payload = bundle }' |
+                    Set-Content "$stage/bundle.go" -Encoding ascii
+                $sources += "$stage/bundle.go"
+            }
+            $argsLD = "-s -w -H=windowsgui -X main.mode=$mode -X main.clientHash=$clientHash -X main.settingsHash=$settingsHash"
+            go build -mod=readonly -tags nexbird -trimpath -ldflags $argsLD -o "$out/NexBird.$mode.exe" @sources
+            if ($LASTEXITCODE) { throw "$mode build failed" }
+        }
+    } finally {
+        if ((Resolve-Path -LiteralPath $stage).Path -ne $stage -or (Split-Path $stage) -ne (Resolve-Path $out).Path) { throw 'Unexpected stage' }
+        foreach ($file in Get-ChildItem -LiteralPath $stage -File) { Remove-Item -LiteralPath $file.FullName }
+        [IO.Directory]::Delete($stage, $false)
+    }
+
     if ($IsWindows -and (& "$out/netbird.exe" version) -ne $upstream) { throw 'Wrong client version' }
     # Collect the same root license terms as release_files/collect-licenses.sh.
     $format = '{{with .Module}}{{if .Replace}}{{with .Replace}}{{.Path}}|{{.Version}}|{{.Dir}}{{end}}{{else}}{{.Path}}|{{.Version}}|{{.Dir}}{{end}}{{end}}'
@@ -39,7 +63,7 @@ try {
     }
     @{
         upstream = $upstream
-        version = "$upstream-nex.1"
+        version = "$upstream-nex.2"
         commit = $commit
         dirty = [bool]$dirty
         built_utc = [DateTime]::UtcNow.ToString('o')

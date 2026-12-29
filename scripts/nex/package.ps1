@@ -8,7 +8,7 @@ foreach ($guide in 'windows-installation','rollback','upgrade') {
     Copy-Item "$root/docs/nex/$guide.md" -Destination $out
 }
 $names = 'netbird.exe','NexBird.Settings.exe','BUILD-INFO.json','THIRD-PARTY.txt','LICENSE',
-    'Install.ps1','Uninstall.ps1','Deployment.ps1','forwarding.json','windows-installation.md','rollback.md','upgrade.md'
+    'NexBird.Install.exe','NexBird.Uninstall.exe','Install.ps1','Uninstall.ps1','Deployment.ps1','Cleanup.ps1','forwarding.json','windows-installation.md','rollback.md','upgrade.md'
 $files = foreach ($name in $names) { Join-Path $out $name }
 $hashes = foreach ($path in $files) {
     $item = Get-FileHash -LiteralPath $path
@@ -16,6 +16,10 @@ $hashes = foreach ($path in $files) {
 }
 $hashes | Set-Content "$out/SHA256SUMS" -Encoding ascii
 & "$PSScriptRoot/verify.ps1" -Directory $out
-$zip = "$root/artifacts/nex/NexBird-0.86.1-nex.1-windows-amd64-UNSIGNED.zip"
+foreach ($name in 'NexBird.Install.exe','NexBird.Uninstall.exe') {
+    $operation = Start-Process -FilePath "$out/$name" -ArgumentList '--verify' -WindowStyle Hidden -Wait -PassThru
+    if ($operation.ExitCode -ne 0) { throw "Invalid embedded payload $name" }
+}
+$zip = "$root/artifacts/nex/NexBird-0.86.1-nex.2-windows-amd64-UNSIGNED.zip"
 Compress-Archive -LiteralPath ($files + "$out/SHA256SUMS") -DestinationPath $zip -Force
 Get-FileHash -LiteralPath $zip | Format-List
