@@ -1,23 +1,45 @@
-# 设置工业网关
+# 网关配置
 
-仅在已授权的隔离 HMI 上操作。先在管理端撤销目标资源授权，确认现场可以通过控制台维护。没有对应规则的目标或协议仍按上游转发，可能使用 HMI 主地址。**删减规则、取消某个协议或恢复旧配置前，先核实管理端已撤销对应范围。**
+双击 NexBird Settings。首次安装结束后程序会自动打开。普通用户可只读查看状态，点“以管理员身份打开”后通过 UAC 编辑。窗口采用上游的深灰背景和橙色主操作，关闭窗口不影响服务。
 
-1. 从开始菜单打开 NexBird 设置。普通用户可查看状态和检查草稿。修改时右键选择“以管理员身份运行”，在 UAC 中核实程序位于 `C:\Program Files\NetBird`。不要提升下载目录中来源不明的副本。
-2. 在“PLC 网卡”选择现场静态网卡。核对 MAC、GUID、地址和掩码。常规地址指没有启用 SkipAsSource 的候选地址，多地址时以系统路由选择和抓包为准。刷新将丢弃未应用草稿。
-3. 输入名称，例如 PLC-LAN。目标填 `192.168.1.0/24` 或单个 `192.168.1.1`，辅助 IPv4 填经现场分配的 `192.168.1.250`，前缀为 24。保留 TCP 和 UDP。严格保护始终开启。请勿把示例值直接用于未知网络。
-4. 静态网卡需要新增地址时，勾选“自动管理辅助 IP”。复用现有地址时保持关闭，确认该地址为 Preferred 且 SkipAsSource=True。禁止通过自动添加静态地址改造 DHCP 网卡。
-5. 需要多个目标时，点“新增规则”。切换规则会保留当前输入。检查全部规则后点“检查配置”。同一协议的重叠网络采用最长前缀匹配，等长重复匹配会被拒绝。检查不创建地址，无法证明地址空闲。
-6. 点“应用并启用”并确认。程序会校验服务路径与安装时的客户端 SHA-256，等待正在运行的 NetBird 服务完全停止，执行地址事务，保存配置，再重新启动服务。原先已停止的服务保持停止。**所有通过该服务建立的连接均会中断，包括远程维护链路。** 请在操作结束前保持窗口打开。如果重启失败，配置可能已发布，请通过本地控制台核实后恢复服务。
-7. 刷新并检查服务、VPN、网关和地址状态。仅在隔离实验准备完成后恢复相应资源授权，按 [验收手册](lab-validation.md) 抓包。关闭设置窗口不会停止后台服务。
+1. 确认本地控制台可用、资源授权已撤销。检查 IPv4 出口。双网卡 HMI 应看到 WAN 网卡。如有 PLC 默认出口告警，先看 troubleshooting.md。
+2. 新规则默认选 TCP、UDP、自动管理及不可取消的严格保护。只有唯一的在线静态网卡匹配实验主地址 192.168.1.2/24，且不承担默认或半网出口时，才预选该网卡。该实验预设的目标为 192.168.1.1/32，辅助地址为 192.168.1.250，前缀继承主地址的 24。其他现场选择自己的静态网卡并填写两个地址。确认地址已单独预留，DAD 无法发现关机设备。
+3. 点击“启用网关”并确认。程序先预检，停止服务后复查网卡、出口、主地址和 DAD，应用策略并按原状态重启服务。所有 VPN 连接会短暂中断。已存在且符合条件的辅助地址会被复用，不接管所有权。
+4. 点击刷新核对服务和 VPN。转发器按资源授权创建，未分配路由时可能处于正在检查状态。在授权实验条件下恢复对应资源并抓包。只对配置范围生效，未匹配流量沿用官方行为。
+5. 右上角更多菜单提供预检、网卡与出口、日志、版本、恢复和暂停。刷新会丢弃未提交编辑。暂停保留地址和有效规则，阻断资源 IPv4 TCP/UDP。完全隔离仍须撤销资源。删减保护范围、改协议、恢复旧策略前都必须先撤销相关授权。
 
-## 暂停与恢复
+## 命令行高级配置
 
-“暂停网关转发”将规则置于停用状态，保留辅助地址和上一份已启用的有效配置。定制客户端在此状态下阻断受控转发出口。需要完全隔离时还应撤销管理端资源授权，尤其是 ICMP、IPv6 等未绑定流量。“恢复上次配置”会重新验证并整体替换策略，可能重新启用转发。无有效副本时需重新配置。
+GUI 仅编辑单条启用规则。多条规则、特殊前缀、停用单条规则等通过完整策略提交。策略以 UTF-8 无 BOM 保存至管理员工作区，不手改 ProgramData 正式文件。示例使用 PowerShell 5.1 的 UTF-8 管道。先运行第一段，核实 GUID、地址和所有规则。
 
-`C:\ProgramData\NexBird\forwarding.json` 为版本 1 的独立配置。字段 schema_version、enabled、rules 分别代表格式、开关和规则列表。每条规则包含 name、enabled、interface_id、destination、source_ip、prefix_length、protocols、strict、manage_address，与窗口字段对应。不要手改文件、摘要或 ACL。配置不包含 NetBird 账户和私钥。
+```powershell
+$tool = 'C:\Program Files\NetBird\NexBird.Settings.exe'
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
+$diag = & $tool --diagnose | Out-String | ConvertFrom-Json
+$diag.InternetRoutes
+$diag.Adapters | Select-Object Name,ID,Index
+$policy = $diag.Config
+$policy.rules | Format-List
+```
 
-## 诊断
+若已有一条实验规则，下面的命令仅在内存中复制一份，并预检增加第二个目标。将示例目标换成实际经批准的地址。每个协议按最长前缀匹配，拒绝等长歧义。接口身份使用 GUID。
 
-“查看日志”在窗口上方显示最近 30 行。网关状态来自最近一次后台报告和本次本地检查，页面不会自动刷新。Disabled 表示已暂停，Initializing 表示等待后台检查，Healthy 表示最近一次检查正常，Degraded 表示部分失败，Blocked 表示保护阻断，ConfigurationError 表示配置、权限或客户端校验异常。没有当前状态证据时不能据此放行。
+```powershell
+$next = $policy.rules[0].PSObject.Copy()
+$next.name = 'PLC-B'
+$next.destination = '192.168.1.10/32'
+$policy.rules = @($policy.rules) + $next
+$policy.enabled = $true
+$json = $policy | ConvertTo-Json -Depth 8 -Compress
+$json | & $tool --check | Out-Host
+if ($LASTEXITCODE) { throw '预检失败' }
+```
 
-维护人员可用 `& 'C:\Program Files\NetBird\NexBird.Settings.exe' --diagnose | Out-String` 读取 JSON。Matches 使用每个规则网段的代表地址展示匹配结果，不证明整段的逐地址可达性。报告含内网地址、MAC、网卡名称和错误信息，对外发送前须脱敏。窗口依赖系统 Windows PowerShell 5.1 和 WinForms，受限环境需由管理员核实策略，不要为了运行程序关闭安全控制。
+仅在停机窗口和管理员控制台执行下方命令。CLI 不会弹出 GUI 的二次确认。提交整份策略后需要重新核对服务状态、授权及抓包。
+
+```powershell
+$json | & $tool --apply | Out-Host
+if ($LASTEXITCODE) { throw '应用失败，请检查服务与配置' }
+```
+
+其他操作为 --pause 和 --restore。--diagnose 为只读，显示的路由样本无法证明完整网段的连通性。报告含内网地址和硬件信息，外发前脱敏。

@@ -2,6 +2,10 @@
 
 本地 PowerShell 7 工作流不创建发布、不推送、不启用仓库继承的工作流。每周检查一次，安全公告发布时立即检查。执行前在专用分支提交待验证改动，脚本只验证当前 HEAD 中的内容。使用装有 Git 2.49 或兼容版本的 Windows amd64 构建机。
 
+## 分支约定
+
+开发和 PR 默认基于 origin/nexbird/stable。main 只同步 upstream/main。核实远程 URL 后获取两端对象，用 git merge-base --is-ancestor origin/main upstream/main 核对可快进性。获得同步授权后才快进镜像；分叉时停止。不要从镜像自动合入定制主线。升级另开分支，单独核对发行版和上游源码差异。
+
 ## 查询与预审
 
 ```powershell

@@ -47,3 +47,15 @@ if (Test-Path $root) { throw 'residual files' }
 	output, err := cmd.CombinedOutput()
 	require.NoError(t, err, strings.TrimSpace(string(output)))
 }
+
+// TestProcessPolicy limits the installer exception to the implicit Windows default.
+func TestProcessPolicy(t *testing.T) {
+	args, err := selectPolicy("DefaultRestricted")
+	require.NoError(t, err)
+	require.Equal(t, []string{"-ExecutionPolicy", "RemoteSigned"}, args, "temporary child policy")
+	args, err = selectPolicy("Inherit")
+	require.NoError(t, err)
+	require.Empty(t, args, "explicit policies must remain effective")
+	_, err = selectPolicy("")
+	require.Error(t, err)
+}

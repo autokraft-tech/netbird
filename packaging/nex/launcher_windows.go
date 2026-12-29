@@ -76,9 +76,42 @@ func stage(dir string) error {
 		if err := os.WriteFile(filepath.Join(dir, name), b, 0600); err != nil {
 			return err
 		}
+		actual, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return err
+		}
+		if sha256.Sum256(actual) != sha256.Sum256(b) {
+			return fmt.Errorf("staging verification: %s", name)
+		}
 		fmt.Fprintf(&sums, "%x  %s\r\n", sha256.Sum256(b), name)
 	}
 	return os.WriteFile(filepath.Join(dir, "SHA256SUMS"), []byte(sums.String()), 0600)
+}
+
+// Only opt in for the stock Windows client default. An explicit restriction
+// in any scope is an administrator or operator decision.
+func policyArgs(shell string) ([]string, error) {
+	const query = `$ErrorActionPreference='Stop'; if ((Get-ExecutionPolicy) -eq 'Restricted' -and @(Get-ExecutionPolicy -List | Where-Object { $_.ExecutionPolicy -ne 'Undefined' }).Count -eq 0) { 'DefaultRestricted' } else { 'Inherit' }`
+	cmd := exec.Command(filepath.Join(shell, "powershell.exe"), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", query)
+	cmd.Dir = shell
+	cmd.Env = append(os.Environ(), "PSModulePath="+filepath.Join(shell, "Modules"))
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	return selectPolicy(strings.TrimSpace(string(out)))
+}
+
+func selectPolicy(state string) ([]string, error) {
+	switch state {
+	case "DefaultRestricted":
+		return []string{"-ExecutionPolicy", "RemoteSigned"}, nil
+	case "Inherit":
+		return nil, nil
+	default:
+		return nil, errors.New("无法确认 Windows PowerShell 策略")
+	}
 }
 
 func run() (err error) {
@@ -95,7 +128,12 @@ func run() (err error) {
 		return err
 	}
 	shell := filepath.Join(system, "WindowsPowerShell", "v1.0")
-	args := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-File", filepath.Join(dir, mode+".ps1"), "-RoutesWithdrawn"}
+	policy, err := policyArgs(shell)
+	if err != nil {
+		return err
+	}
+	args := append([]string{"-NoLogo", "-NoProfile", "-NonInteractive"}, policy...)
+	args = append(args, "-File", filepath.Join(dir, mode+".ps1"), "-RoutesWithdrawn")
 	if mode == "Install" {
 		args = append(args, "-ExternalUpdatesFrozen")
 	}

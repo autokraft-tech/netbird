@@ -1,14 +1,13 @@
-# Windows 隔离实验安装
+# Windows 实验安装与更新
 
-仅限已授权、可回滚的 Windows 10/11 x64 实验虚拟机。此 ZIP 未签名，不允许在生产现场部署。先对 HMI 和 PLC 虚拟机做快照。退出托盘和设置程序，安排维护窗口。停止服务会断开该主机全部 VPN 连接，必须有本地控制台。
+适用 Windows 10/11 amd64 隔离实验 HMI，未签名。不要在开发机或生产网络上安装。保留两台 VM 快照、控制台、原版哈希、服务状态、Peer ID、网络和防火墙基线。记录 PLC 网卡、NAT 网卡的 IP、DNS、Metric、默认路由和两条半网路由。
 
-1. 使用官方 0.86.1 的标准安装。要求签名有效的 netbird.exe、netbird-ui.exe 和已核验来源的同包 wintun.dll 位于 C:\Program Files\NetBird。托盘沿用官方 WebView2 和快捷方式。安装脚本仅支持同版本迁移，不提供首次注册。确认 NetBird 服务由 LocalSystem 自动启动且正在运行，状态根为 C:\ProgramData\NetBird，不支持 NB_STATE_DIR、自定义路径或便携安装。记录 Peer ID、管理地址、账号及网卡基线，避免复制凭据。
-2. 在管理端撤销本机的 PLC 路由和资源分配，确认远端不可达。关闭该组官方自动和强制更新，暂停 Intune、包管理器、MSI 修复及计划分发，见 upgrade.md。脚本参数是运维人员确认，无法代替管理端核查。
-3. 通过受信通道核对 ZIP 的 SHA256，解压至仅管理员可写的新目录。包内 SHA256SUMS 只检查损坏，攻击者可同时替换脚本和清单。检查系统策略允许执行已核验的脚本，不要绕过执行策略。使用 64 位管理员 Windows PowerShell 5.1，进入解压目录执行以下命令。
+1. 首次安装需要标准路径 C:\Program Files\NetBird 下已签名的官方 0.86.1 客户端和 GUI、同包 Wintun 以及 C:\ProgramData\NetBird。要求唯一 NetBird 自动服务使用 LocalSystem 且运行中。自定义目录与全新注册不在此包范围。原 nex.1 实验安装支持原位更新，前提是安装目录中仍为首版原始客户端和设置程序，Fix1 为单独运行的副本。
+2. 撤销 HMI 的 PLC 资源和路由授权，确认远端已无法访问，冻结官方自动及强制更新、Intune、软件分发和 MSI 修复。退出系统托盘和所有设置窗口。不要停止后台服务。
+3. 从可信渠道核对 NexBird.Install.exe 与 NexBird.Uninstall.exe 的 SHA256，放到管理员控制的目录。双击 NexBird.Install.exe，核对 UAC 和确认框。安装时使用内嵌安装文件，不依赖 ZIP 里其他文件。服务会中断。程序使用系统 Windows PowerShell 5.1 并遵循执行策略。若脚本受限，由管理员按照组织规定处理，切勿关闭安全检查。
+4. 首装先备份原版及官方配置 JSON，保留原账户与 GUI，替换单一服务程序，默认暂停。升级会校验 v1 哈希、保留原官方备份和已有配置，已启用的策略仍然启用。安装后打开设置程序。保持原身份和主地址，核实出口和规则，再逐条恢复实验授权，见 configuration.md 和 lab-validation.md。
+5. 日后用开始菜单 NexBird Settings 打开。安装包目录无需常驻，请另外保管卸载器。卸载见 rollback.md。
 
-```powershell
-.\Install.ps1 -RoutesWithdrawn -ExternalUpdatesFrozen
-```
+受信脚本工作流仍可从完整解压目录执行 `.\Install.ps1 -RoutesWithdrawn -ExternalUpdatesFrozen`。参数代表操作员已完成相应检查。安装器不持久修改系统执行策略、原版服务名称、驱动、防火墙、DNS 或默认网关。
 
-4. 脚本检查签名、版本、服务路径和包内容，拒绝已有 NexBird 目录、同名设置程序或快捷方式。新建 C:\ProgramData\NexBird（SYSTEM 与 Administrators 完全控制，Users 只读），将原客户端与官方目录 JSON 快照存入其中仅管理员及 SYSTEM 可读的 backup。停服后原位替换客户端，原服务、账号、配置、托盘、驱动保持原有路径。Windows 防火墙仍由上游 uspfilter 的 WindowsInterfaceAllower 管理，安装脚本不额外放行端口。请在启停前后比对现场防火墙规则和安全产品对未签名程序的策略。
-5. 从开始菜单打开 NexBird Settings。确认已暂停，核对原 Peer 身份、VPN 和版本，选择 PLC 网卡、辅助地址和全部需保护的目标，检查后应用。确认状态与抓包，再逐条恢复实验路由。若存在签名、身份、地址或版本偏差，停止恢复路由，参阅 rollback.md。
+当且仅当五个执行策略作用域均为 Undefined，且实际策略为 Restricted 时，两个 EXE 在校验内嵌文件和落盘内容后，仅为本次安装或卸载脚本子进程指定 RemoteSigned。显式策略原样继承，不改注册表、用户或计算机策略。签名要求或组策略阻止执行时请联系管理员。

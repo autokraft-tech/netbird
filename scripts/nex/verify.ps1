@@ -2,7 +2,7 @@
 param([string]$Directory = "$PSScriptRoot/../../artifacts/nex/windows-amd64")
 $ErrorActionPreference = 'Stop'
 $required = 'netbird.exe','NexBird.Settings.exe','BUILD-INFO.json','THIRD-PARTY.txt','LICENSE',
-    'NexBird.Install.exe','NexBird.Uninstall.exe','Install.ps1','Uninstall.ps1','Deployment.ps1','Cleanup.ps1','forwarding.json','windows-installation.md','rollback.md','upgrade.md'
+    'NexBird.Install.exe','NexBird.Uninstall.exe','Install.ps1','Uninstall.ps1','Deployment.ps1','Cleanup.ps1','forwarding.json','windows-installation.md','rollback.md','upgrade.md','configuration.md','troubleshooting.md','lab-validation.md','delivery.md'
 $seen = @()
 foreach ($line in (Get-Content -LiteralPath "$Directory/SHA256SUMS")) {
     if ($line -notmatch '^([0-9a-f]{64})  ([\w.-]+)$') { throw "Invalid checksum record" }

@@ -18,3 +18,7 @@
 |12 维护|check-upstream.ps1、verify-upstream-integration.ps1|当前基线临时工作树验证通过|下一正式版重跑|
 |13 实验|lab-validation.md|25 项均 Pending|授权后按手册执行，尤其反向请求和通知|
 |14 交付|README.md、acceptance-report.md|本地源码和实验构建|验收证据未齐，禁止发布|
+
+## nex.2
+
+首版 VM 报告见 delivery.md。新版完成简化设置、默认选项、地址事务期间的 /0 和 /1 检查、独立安装与卸载程序。分支角色见 AGENTS.md。真实 VM 升级、卸载、断网复现及完整验收仍待执行。
