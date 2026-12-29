@@ -1,0 +1,115 @@
+package main
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/windows/svc"
+)
+
+type testService struct {
+	state                 svc.State
+	events                []string
+	stopError, startError error
+}
+
+// Query reports the simulated Windows service state.
+func (s *testService) Query() (svc.Status, error) {
+	return svc.Status{State: s.state}, nil
+}
+
+// Control records stop attempts without contacting the SCM.
+func (s *testService) Control(cmd svc.Cmd) (svc.Status, error) {
+	if cmd != svc.Stop {
+		return svc.Status{}, errors.New("unexpected command")
+	}
+	s.events = append(s.events, "stop")
+	if s.stopError != nil {
+		return svc.Status{}, s.stopError
+	}
+	s.state = svc.Stopped
+	return s.Query()
+}
+
+// Start records restart attempts.
+func (s *testService) Start(...string) error {
+	s.events = append(s.events, "start")
+	if s.startError != nil {
+		return s.startError
+	}
+	s.state = svc.Running
+	return nil
+}
+
+// TestOffline verifies the order of service and policy changes.
+func TestOffline(t *testing.T) {
+	failure := errors.New("failure")
+	for _, tc := range []struct {
+		name               string
+		state              svc.State
+		remove             bool
+		stop, write, start error
+		want               []string
+		success            bool
+	}{
+		{"apply", svc.Running, false, nil, nil, nil, []string{"stop", "write", "start"}, true},
+		{"stopped", svc.Stopped, false, nil, nil, nil, []string{"write"}, true},
+		{"pending", svc.StartPending, false, nil, nil, nil, nil, false},
+		{"uninstall refusal", svc.Running, true, nil, nil, nil, nil, false},
+		{"uninstall", svc.Stopped, true, nil, nil, nil, []string{"write"}, true},
+		{"stop denied", svc.Running, false, failure, nil, nil, []string{"stop"}, false},
+		{"write failed", svc.Running, false, nil, failure, nil, []string{"stop", "write", "start"}, false},
+		{"restart failed", svc.Running, false, nil, nil, failure, []string{"stop", "write", "start"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &testService{state: tc.state, stopError: tc.stop, startError: tc.start}
+			err := offline(s, tc.remove, func() error {
+				require.Equal(t, svc.Stopped, s.state, "network writes require an offline gateway")
+				s.events = append(s.events, "write")
+				return tc.write
+			})
+			if tc.success {
+				assert.NoError(t, err)
+			} else {
+				assert.Error(t, err)
+			}
+			assert.Equal(t, tc.want, s.events, "unexpected service or network operation")
+		})
+	}
+}
+
+// TestForm exercises the embedded Windows UI without opening a window or contacting a service.
+func TestForm(t *testing.T) {
+	script := strings.ReplaceAll(form, "\r\n", "\n")
+	body, _, found := strings.Cut(script, "\nRead-Status\n[void]$window.ShowDialog()")
+	require.True(t, found, "form initialization must be separate from real service access")
+	const exercise = `
+function Invoke-Gateway {
+    [pscustomobject]@{
+        Version='test'; Admin=$false; Service='运行中'; VPN='Connected'; State='Healthy'
+        Config=@{rules=@()}
+        Adapters=@(@{
+            Name='Ethernet 2'; ID='{A123}'; Index=5; Up=$true; DHCP=$false; MAC='00:11:22:33:44:55'
+            Addresses=@(@{IP='192.168.1.2';PrefixLength=24;State='Preferred';SkipAsSource=$false})
+        })
+    }
+}
+Read-Status
+if ($apply.Enabled -or $pause.Enabled -or $restore.Enabled) { throw 'read-only controls enabled' }
+if ($strict.Enabled -or !$strict.Checked) { throw 'strict mode is mutable' }
+$adapter.SelectedIndex = 0
+if ($addresses.Text -notmatch '255\.255\.255\.0') { throw 'missing mask' }
+$name.Text = '中文 PLC $(throw "unexpected evaluation")'
+$src.Text = '192.168.1.250'
+$dst.Text = '192.168.1.0/24'
+$udp.Checked = $false
+Save-Editor
+$r = $script:rules[0]
+if ($r.name -ne $name.Text -or $r.interface_id -ne '{A123}' -or $r.protocols.Count -ne 1 -or $r.protocols[0] -ne 'tcp') { throw 'rule corrupted' }
+$window.Dispose()
+`
+	require.NoError(t, runForm(body+exercise), "PowerShell/WinForms offline smoke test")
+}
