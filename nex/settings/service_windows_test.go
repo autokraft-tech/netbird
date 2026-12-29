@@ -130,18 +130,35 @@ $dialog = [Windows.Forms.Form]::new()
 $dialog.Text = "NexBird test"
 $dialog.StartPosition = 'Manual'
 $dialog.Location = [Drawing.Point]::new(-30000,-30000)
-$timer = [Windows.Forms.Timer]::new()
-$timer.Interval = 100
-$timer.Add_Tick({
-    $timer.Stop()
-    $script:visible = [NexTest.Windows]::IsWindowVisible($dialog.Handle)
-    $dialog.Close()
-})
-$timer.Start()
-[void]$dialog.ShowDialog()
-$timer.Dispose()
+`
+	// A service window station has no interactive desktop for modal dialogs.
+	// Exercise the same first native window and visibility check there.
+	const modeless = `
+$dialog.Show()
+[Windows.Forms.Application]::DoEvents()
+$script:visible = [NexTest.Windows]::IsWindowVisible($dialog.Handle)
+$dialog.Close()
+`
+	const desktop = `
+if ([Windows.Forms.SystemInformation]::UserInteractive) {
+    $timer = [Windows.Forms.Timer]::new()
+    $timer.Interval = 100
+    $timer.Add_Tick({
+        $timer.Stop()
+        $script:visible = [NexTest.Windows]::IsWindowVisible($dialog.Handle)
+        $dialog.Close()
+    })
+    $timer.Start()
+    [void]$dialog.ShowDialog()
+    $timer.Dispose()
+} else {
+` + modeless + `
+}
+`
+	const check = `
 $dialog.Dispose()
 if (!$script:visible) { throw 'The first dialog was hidden' }
 `
-	require.NoError(t, runForm(probe), "Windows must show the first dialog")
+	require.NoError(t, runForm(probe+modeless+check), "Windows must show the first top-level window")
+	require.NoError(t, runForm(probe+desktop+check), "Windows must show the first dialog on its window station")
 }
