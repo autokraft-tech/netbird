@@ -31,6 +31,24 @@ in this file, not duplicated there.
   integration PR into `nexbird/stable` only after reviewing forwarding,
   ACL, update and failure paths. Never auto-merge a mirror update.
 
+### Windows industrial client scope
+
+- Before syncing upstream or updating a base, read
+  [the upstream sync guide](docs/nex/upstream/AGENTS.md). Record the base,
+  touched hooks, workflow changes and evidence in
+  [the change log](docs/nex/upstream-touchpoints.md).
+- For PRs targeting `nexbird/stable`, the product is the Windows amd64
+  industrial communication client. Run Windows stock and tagged tests,
+  Windows lint, packaging checks and relevant repository hygiene checks.
+  Linux, macOS, FreeBSD, mobile, Wasm, server and release jobs are outside
+  routine fork validation. Keep shared code portable. Use cross-platform
+  verification only for a specific integration risk or explicit request.
+- Group related changes, inspect the full diff and run checks locally before
+  pushing. Update the existing PR once per verified change set. Avoid empty
+  commits, speculative retries and repeated pushes to trigger CI.
+- Keep build selection in `client/internal/nex`. Only the Windows tagged
+  build may import the industrial modules from the shared forwarding path.
+
 ## Contents
 
 - [STOP and ask the user before](#stop-and-ask-the-user-before)

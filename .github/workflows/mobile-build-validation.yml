@@ -6,6 +6,7 @@ on:
       - main
       - "release-*"
   pull_request:
+    branches-ignore: ['nexbird/stable']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.head_ref || github.actor_id }}

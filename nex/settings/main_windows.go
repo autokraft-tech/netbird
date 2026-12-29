@@ -181,6 +181,7 @@ func runForm(script string) error {
 	cmd.Env = append(os.Environ(), "PSModulePath="+filepath.Join(shell, "Modules"), "NEX_SETTINGS="+self)
 	// SW_HIDE also hides the first WinForms dialog. Suppress only the console.
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
+	cmd.Stderr = os.Stderr
 	return cmd.Run()
 }
 

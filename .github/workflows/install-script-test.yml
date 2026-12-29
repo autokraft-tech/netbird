@@ -6,6 +6,7 @@ on:
       - main
       - "release-*"
   pull_request:
+    branches-ignore: ['nexbird/stable']
     paths:
       - "release_files/install.sh"
 permissions:

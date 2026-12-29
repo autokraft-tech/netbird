@@ -1,5 +1,5 @@
 #Requires -Version 7.0
-param([switch]$Race)
+param([switch]$Race, [switch]$CrossPlatform)
 $ErrorActionPreference = 'Stop'
 Push-Location "$PSScriptRoot\..\.."
 $original = $env:GOOS, $env:GOARCH, $env:CGO_ENABLED
@@ -12,13 +12,15 @@ try {
     if ($LASTEXITCODE) { throw 'Routing policy regression' }
     go vet -tags devcert,nexbird @packages ./client/firewall/uspfilter
     if ($LASTEXITCODE) { throw 'Windows vet failed' }
-    $env:GOOS = 'linux'
-    go build ./client/firewall/uspfilter/forwarder ./client/internal/updater
-    if ($LASTEXITCODE) { throw 'Linux compatibility build failed' }
-    # The proxy image builds with a restricted set of source directories.
-    $deps = go list -mod=readonly -deps ./proxy/cmd/proxy
-    if ($LASTEXITCODE -or ($deps -match '^github.com/netbirdio/netbird/nex/')) {
-        throw 'Linux proxy must build without Windows gateway packages'
+    if ($CrossPlatform) {
+        $env:GOOS = 'linux'
+        go build ./client/firewall/uspfilter/forwarder ./client/internal/updater
+        if ($LASTEXITCODE) { throw 'Linux compatibility build failed' }
+        # The proxy image builds with a restricted set of source directories.
+        $deps = go list -mod=readonly -deps ./proxy/cmd/proxy
+        if ($LASTEXITCODE -or ($deps -match '^github.com/netbirdio/netbird/nex/')) {
+            throw 'Linux proxy must build without Windows gateway packages'
+        }
     }
     if ($Race) {
         $env:GOOS, $env:CGO_ENABLED = 'windows', '1'

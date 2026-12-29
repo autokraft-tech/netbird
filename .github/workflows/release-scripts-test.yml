@@ -12,6 +12,7 @@ on:
       - "release_files/tests/**"
       - ".github/workflows/release-scripts-test.yml"
   pull_request:
+    branches-ignore: ['nexbird/stable']
     paths:
       - "release_files/skip-latest.sh"
       - "release_files/darwin_pkg/**"

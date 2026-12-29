@@ -8,6 +8,7 @@ on:
       - main
       - "release-*"
   pull_request:
+    branches-ignore: ['nexbird/stable']
 
 env:
   SIGN_PIPE_VER: "v0.1.9"

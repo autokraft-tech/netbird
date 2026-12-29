@@ -3,7 +3,8 @@ param(
     [ValidatePattern('^[a-f0-9]{40}$')]
     [string]$CandidateCommit = 'dbbf6a730b75af45b6b62b0805b5ed6b14f14048',
     [ValidatePattern('^[a-f0-9]{40}$')]
-    [string]$ReviewedCommit
+    [string]$ReviewedCommit,
+    [switch]$CrossPlatform
 )
 $ErrorActionPreference = 'Stop'
 $baseline = 'dbbf6a730b75af45b6b62b0805b5ed6b14f14048'
@@ -83,7 +84,7 @@ try {
     if ($LASTEXITCODE) { throw 'Cannot populate verification worktree' }
     $actual = git -C $worktree write-tree
     if ($LASTEXITCODE -or $actual -ne $tree) { throw 'Worktree differs from reviewed merge' }
-    & "$worktree/scripts/nex/test.ps1"
+    & "$worktree/scripts/nex/test.ps1" -CrossPlatform:$CrossPlatform
     & "$worktree/scripts/nex/build.ps1"
     Write-Output 'Hook checks, build and tests passed. Pending VM captures, upgrade and rollback verification.'
 } finally {

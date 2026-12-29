@@ -39,15 +39,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
-        include:
-          - os: macos-latest
-            display_name: Darwin
-          - os: windows-latest
-            display_name: Windows
-          - os: ubuntu-latest
-            display_name: Linux
-    name: ${{ matrix.display_name }}
+        os: ${{ fromJSON(github.base_ref == 'nexbird/stable' && '["windows-latest"]' || '["macos-latest","windows-latest","ubuntu-latest"]') }}
+    name: ${{ matrix.os == 'windows-latest' && 'Windows' || matrix.os == 'macos-latest' && 'Darwin' || 'Linux' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -92,6 +85,7 @@ jobs:
   # whole-repo run under GOOS=android pulls *_linux.go files into packages that
   # have no android counterpart.
   golangci-mobile:
+    if: github.base_ref != 'nexbird/stable'
     strategy:
       fail-fast: false
       matrix:

@@ -2,11 +2,15 @@ package main
 
 import (
 	"errors"
+	"os"
+	"strconv"
+
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 )
 
@@ -120,12 +124,23 @@ $window.Dispose()
 
 // TestDialogVisibility checks the first top-level window in the child process.
 func TestDialogVisibility(t *testing.T) {
+	// Inspect the native window from the same session without compiling C# in
+	// the service account's temporary directory.
+	if value := os.Getenv("NEX_TEST_HWND"); value != "" {
+		hwnd, err := strconv.ParseUint(value, 10, strconv.IntSize)
+		require.NoError(t, err)
+		visible := windows.NewLazySystemDLL("user32.dll").NewProc("IsWindowVisible")
+		result, _, _ := visible.Call(uintptr(hwnd))
+		require.NotZero(t, result, "the first native window is hidden")
+		return
+	}
 	const probe = `
 Add-Type -AssemblyName System.Windows.Forms
-Add-Type -Namespace NexTest -Name Windows -MemberDefinition '
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    public static extern bool IsWindowVisible(System.IntPtr hwnd);
-'
+function Test-Window {
+    $env:NEX_TEST_HWND = $dialog.Handle.ToInt64().ToString()
+    & $env:NEX_SETTINGS '-test.run=^TestDialogVisibility$' | Out-Null
+    return ($LASTEXITCODE -eq 0)
+}
 $dialog = [Windows.Forms.Form]::new()
 $dialog.Text = "NexBird test"
 $dialog.StartPosition = 'Manual'
@@ -136,7 +151,7 @@ $dialog.Location = [Drawing.Point]::new(-30000,-30000)
 	const modeless = `
 $dialog.Show()
 [Windows.Forms.Application]::DoEvents()
-$script:visible = [NexTest.Windows]::IsWindowVisible($dialog.Handle)
+$script:visible = Test-Window
 $dialog.Close()
 `
 	const desktop = `
@@ -145,7 +160,7 @@ if ([Windows.Forms.SystemInformation]::UserInteractive) {
     $timer.Interval = 100
     $timer.Add_Tick({
         $timer.Stop()
-        $script:visible = [NexTest.Windows]::IsWindowVisible($dialog.Handle)
+        $script:visible = Test-Window
         $dialog.Close()
     })
     $timer.Start()
