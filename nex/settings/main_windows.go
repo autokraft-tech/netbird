@@ -25,20 +25,22 @@ import (
 //go:embed settings.ps1
 var form string
 
-var version = "0.86.1-nex.1"
+var version = "0.86.1-nex.2"
 var commit = "development"
 
 type report struct {
-	Version      string
-	Commit       string
-	Matches      []string
-	Admin        bool
-	Service, VPN string
-	State, Error string
-	Config       config.Config
-	Adapters     []network.Adapter
-	LastError    string
-	Modified     time.Time
+	InternetRoutes []network.Exit
+	RouteWarning   string
+	Version        string
+	Commit         string
+	Matches        []string
+	Admin          bool
+	Service, VPN   string
+	State, Error   string
+	Config         config.Config
+	Adapters       []network.Adapter
+	LastError      string
+	Modified       time.Time
 }
 
 func (r *report) checkClient() error {
@@ -119,6 +121,25 @@ func diagnose() report {
 	var listErr, loadErr error
 	r.Adapters, listErr = network.List()
 	r.Config, loadErr = config.Load()
+	var err error
+	r.InternetRoutes, err = network.InternetRoutes()
+	if err != nil {
+		r.RouteWarning = err.Error()
+	} else if len(r.InternetRoutes) == 0 {
+		r.RouteWarning = "未发现 IPv4 默认出口，请检查 WAN 网卡"
+	}
+	for _, exit := range r.InternetRoutes {
+		for _, a := range r.Adapters {
+			if a.Index != exit.Index {
+				continue
+			}
+			for _, rule := range r.Config.Rules {
+				if rule.Enabled && strings.EqualFold(strings.Trim(a.ID, "{}"), strings.Trim(rule.InterfaceID, "{}")) {
+					r.RouteWarning = fmt.Sprintf("PLC 网卡 %s 同时存在 %s 出口路由，请检查默认网关", a.Name, exit.Prefix)
+				}
+			}
+		}
+	}
 	if err := errors.Join(listErr, loadErr, r.checkClient()); err != nil {
 		r.Error = err.Error()
 		return r

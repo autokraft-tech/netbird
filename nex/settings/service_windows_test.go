@@ -93,22 +93,22 @@ function Invoke-Gateway {
         Config=@{rules=@()}
         Adapters=@(@{
             Name='Ethernet 2'; ID='{A123}'; Index=5; Up=$true; DHCP=$false; MAC='00:11:22:33:44:55'
-            Addresses=@(@{IP='192.168.1.2';PrefixLength=24;State='Preferred';SkipAsSource=$false})
+            Addresses=@(@{IP='192.168.1.2';PrefixLength=24;Manual=$true;State='Preferred';SkipAsSource=$false})
         })
     }
 }
 Read-Status
 if ($apply.Enabled -or $pause.Enabled -or $restore.Enabled) { throw 'read-only controls enabled' }
+if (!$manage.Checked -or !$tcp.Checked -or !$udp.Checked) { throw 'unsafe first-run defaults' }
 if ($strict.Enabled -or !$strict.Checked) { throw 'strict mode is mutable' }
-$adapter.SelectedIndex = 0
+if ($adapter.SelectedIndex -ne 0 -or $dst.Text -ne '192.168.1.1/32' -or $src.Text -ne '192.168.1.250') {throw 'default selection failed'}
 if ($addresses.Text -notmatch '255\.255\.255\.0') { throw 'missing mask' }
-$name.Text = '中文 PLC $(throw "unexpected evaluation")'
+$script:rule.name = '中文 PLC $(throw "unexpected evaluation")'
 $src.Text = '192.168.1.250'
 $dst.Text = '192.168.1.0/24'
 $udp.Checked = $false
-Save-Editor
-$r = $script:rules[0]
-if ($r.name -ne $name.Text -or $r.interface_id -ne '{A123}' -or $r.protocols.Count -ne 1 -or $r.protocols[0] -ne 'tcp') { throw 'rule corrupted' }
+$r = (Get-Draft).rules[0]
+if ($r.name -ne $script:rule.name -or $r.interface_id -ne '{A123}' -or $r.protocols.Count -ne 1 -or $r.protocols[0] -ne 'tcp') { throw 'rule corrupted' }
 $window.Dispose()
 `
 	require.NoError(t, runForm(body+exercise), "PowerShell/WinForms offline smoke test")

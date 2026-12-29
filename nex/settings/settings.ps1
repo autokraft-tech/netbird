@@ -31,15 +31,63 @@ function Invoke-Gateway([string]$Action, $Policy) {
         if ($result) { $result | ConvertFrom-Json }
     } finally { $p.Dispose() }
 }
-function New-Control($type, $label, $x, $y, $w, $h=32) {
+function Color($hex) { [Drawing.ColorTranslator]::FromHtml($hex) }
+$ink = Color '#F3F4F6'
+$muted = Color '#A8AFBA'
+$surface = Color '#25282D'
+$accent = Color '#F68330'
+$border = Color '#383E47'
+$window = [Windows.Forms.Form]::new()
+$window.Text = 'NexBird   /   ' + $labels['zh-CN']
+$window.Font = [Drawing.Font]::new('Microsoft YaHei UI',10)
+$window.ForeColor = $ink
+$window.BackColor = Color '#181A1D'
+$window.StartPosition = 'CenterScreen'
+$window.FormBorderStyle = 'FixedSingle'
+$window.MaximizeBox = $false
+$window.ClientSize = [Drawing.Size]::new(552,566)
+$window.AutoScroll = $true
+$window.AutoScaleMode = 'None'
+$window.SuspendLayout()
+
+function New-Control($type,$text,$x,$y,$width,$height=30) {
     $item = New-Object "Windows.Forms.$type"
-    $item.SetBounds($x,$y,$w,$h)
-    $item.Text = $label
-    if ($type -eq 'Label') { $item.TextAlign = 'MiddleLeft'; $item.UseMnemonic = $false }
-    if ($type -eq 'ComboBox') { $item.DropDownStyle = 'DropDownList' }
-    if ($type -eq 'Button') { $item.UseVisualStyleBackColor = $true }
+    $item.SetBounds($x,$y,$width,$height)
+    $item.ForeColor = $ink
+    $item.Text = $text
+    switch ($type) {
+        'Label' {
+            $item.TextAlign = 'MiddleLeft'
+            $item.UseMnemonic = $false
+            $item.AutoEllipsis = $true
+            $item.ForeColor = $muted
+        }
+        'Button' {
+            $item.FlatStyle = 'Flat'
+            $item.FlatAppearance.BorderColor = $border
+            $item.BackColor = $surface
+            $item.Cursor = 'Hand'
+        }
+        'ComboBox' {
+            $item.DropDownStyle = 'DropDownList'
+            $item.FlatStyle = 'Flat'
+            $item.BackColor = $surface
+        }
+        'TextBox' {
+            $item.BorderStyle = 'None'
+            $item.BackColor = $surface
+        }
+    }
     $window.Controls.Add($item)
     return $item
+}
+function New-Input($x,$width) {
+    $box = New-Control Panel '' $x 301 $width 40
+    $box.BackColor = $surface
+    $field = New-Control TextBox '' ($x+12) 311 ($width-24)
+    $field.Parent = $box
+    $field.Location = [Drawing.Point]::new(12,10)
+    return $field
 }
 function Show-Info($text) {
     [void][Windows.Forms.MessageBox]::Show($window,$text,'NexBird','OK','Information')
@@ -47,187 +95,187 @@ function Show-Info($text) {
 function Confirm-Change($text) {
     return [Windows.Forms.MessageBox]::Show($window,$text,'NexBird','YesNo','Warning','Button2') -eq 'Yes'
 }
-$window = [Windows.Forms.Form]::new()
-$window.Text = "NexBird   /   " + $labels['zh-CN']
-$window.Font = [Drawing.Font]::new('Microsoft YaHei UI',10)
-$window.ForeColor = [Drawing.ColorTranslator]::FromHtml('#123047')
-$window.BackColor = [Drawing.Color]::White
-$window.StartPosition = 'CenterScreen'
-$window.ClientSize = [Drawing.Size]::new(780,628)
-$window.AutoScroll = $true
-$window.AutoScaleDimensions = [Drawing.SizeF]::new(96,96)
-$window.AutoScaleMode = 'Dpi'
-$window.SuspendLayout()
-$title = New-Control Label '工业网关设置' 24 12 242 40
-$title.Font = [Drawing.Font]::new('Microsoft YaHei UI',16,[Drawing.FontStyle]::Bold)
-$version = New-Control Label '' 274 18 335
-$refresh = New-Control Button '刷新网卡与状态' 612 16 144
-$status = New-Control Label '' 24 62 732 40
-$details = New-Control TextBox '' 24 108 732 46
-$details.Multiline = $details.ReadOnly = $true
-$details.ScrollBars = 'Vertical'
-$details.BackColor = $window.BackColor
-[void](New-Control Label '规则列表' 24 166 100)
-$list = New-Control ComboBox '' 124 168 388
-$new = New-Control Button '新增规则' 526 166 108
-$delete = New-Control Button '删除规则' 646 166 110
-[void](New-Control Label '规则名称' 24 210 100)
-$name = New-Control TextBox '' 124 212 236
-$enabled = New-Control CheckBox '启用此规则' 384 210 126
-$strict = New-Control CheckBox '严格保护（始终开启）' 534 210 222
+$brand = New-Control Label 'NexBird' 26 14 99 34
+$brand.Font = [Drawing.Font]::new('Segoe UI',16,[Drawing.FontStyle]::Bold)
+$brand.ForeColor = $accent
+[void](New-Control Label '工业网关' 130 17 160)
+$refresh = New-Control Button '刷新' 396 16 66
+$more = New-Control Button '•••' 470 16 54
+$menu = [Windows.Forms.ContextMenuStrip]::new()
+$check = $menu.Items.Add('检查配置')
+$routes = $menu.Items.Add('网卡与出口路由')
+$logs = $menu.Items.Add('查看日志')
+$restore = $menu.Items.Add('恢复上次配置')
+$pause = $menu.Items.Add('暂停网关')
+$about = $menu.Items.Add('版本信息')
+$more.Add_Click({ $menu.Show($more,0,$more.Height) })
+$status = New-Control Label '' 26 58 495 46
+$status.Font = [Drawing.Font]::new('Microsoft YaHei UI',18,[Drawing.FontStyle]::Bold)
+$connection = New-Control Label '' 28 106 496
+foreach ($y in 150,410) { (New-Control Panel '' 28 $y 496 1).BackColor = $border }
+[void](New-Control Label 'PLC 网卡' 28 162 144)
+$adapter = New-Control ComboBox '' 28 196 496
+$addresses = New-Control Label '' 28 227 496 32
+[void](New-Control Label 'PLC 地址或网段' 28 268 230)
+[void](New-Control Label '辅助 IPv4' 284 268 155)
+$prefix = New-Control Label '/ —' 452 268 72
+$prefix.TextAlign = 'MiddleRight'
+$dst = New-Input 28 240
+$src = New-Input 284 240
+$tcp = New-Control CheckBox 'TCP' 28 358 74
+$udp = New-Control CheckBox 'UDP' 108 358 74
+$manage = New-Control CheckBox '自动管理辅助 IP' 190 358 178
+$strict = New-Control CheckBox '' 402 358 18
+(New-Control Label '严格保护' 422 358 102).ForeColor = $ink
 $strict.Checked = $true
 $strict.Enabled = $false
-[void](New-Control Label 'PLC 网卡' 24 254 100)
-$adapter = New-Control ComboBox '' 124 256 632
-$addresses = New-Control TextBox '' 124 294 632 76
-$addresses.Multiline = $addresses.ReadOnly = $true
-$addresses.ScrollBars = 'Vertical'
-[void](New-Control Label '目标网络' 24 388 100)
-$dst = New-Control TextBox '' 124 390 194
-[void](New-Control Label '辅助 IPv4' 340 388 94)
-$src = New-Control TextBox '' 434 390 178
-[void](New-Control Label '前缀' 628 388 54)
-$prefix = New-Control NumericUpDown '' 682 390 74
-$prefix.Minimum = 1
-$prefix.Maximum = 32
-$tcp = New-Control CheckBox 'TCP' 124 432 76
-$udp = New-Control CheckBox 'UDP' 210 432 76
-$manage = New-Control CheckBox '自动管理辅助 IP（仅静态网卡）' 340 432 350
-$hint = New-Control Label '' 24 478 732 50
-$hint.ForeColor = [Drawing.ColorTranslator]::FromHtml('#8D4700')
-$check = New-Control Button '检查配置' 24 544 116 42
-$logs = New-Control Button '查看日志' 150 544 116 42
-$restore = New-Control Button '恢复上次配置' 276 544 146 42
-$pause = New-Control Button '暂停网关转发' 432 544 146 42
-$apply = New-Control Button '应用并启用' 588 544 168 42
-$apply.UseVisualStyleBackColor = $false
-$apply.BackColor = [Drawing.ColorTranslator]::FromHtml('#006A70')
-$apply.ForeColor = [Drawing.Color]::White
-[void](New-Control Label '应用、恢复或暂停将中断这台 HMI 的全部 NetBird 连接。关闭窗口不会影响后台服务。' 24 590 732)
+$hint = New-Control Label '' 28 419 496 52
+$apply = New-Control Button '启用网关' 28 478 496 46
+$apply.Font = [Drawing.Font]::new('Microsoft YaHei UI',11,[Drawing.FontStyle]::Bold)
+$apply.BackColor = $accent
+$apply.ForeColor = Color '#181A1D'
+$apply.FlatAppearance.BorderSize = 0
+$elevate = New-Control Button '以管理员身份打开' 28 478 496 46
+$footer = New-Control Label '应用将短暂中断本机 NetBird 连接' 28 528 496
+$footer.TextAlign = 'MiddleCenter'
 $window.ResumeLayout()
+$graphics = $window.CreateGraphics()
+$scale = $graphics.DpiX / 96
+$graphics.Dispose()
+if ($scale -ne 1) { $window.Scale([Drawing.SizeF]::new($scale,$scale)) }
+$work = [Windows.Forms.Screen]::FromControl($window).WorkingArea
+$window.MaximumSize = $work.Size
+
 function Show-Address {
-    $addresses.Clear()
+    $addresses.Text = '请选择 PLC 连接的静态网卡'
+    $prefix.Text = '/ —'
     if ($adapter.SelectedIndex -lt 0) { return }
     $nic = $script:diag.Adapters[$adapter.SelectedIndex]
     $rows = foreach ($a in $nic.Addresses) {
-        $role = if ($a.SkipAsSource) { '辅助' } else { '常规' }
+        $role = if ($a.SkipAsSource) { '辅助' } else { '本机' }
         $mask = [Net.IPAddress]::new([byte[]]@(0,8,16,24 | ForEach-Object {
             256 - [math]::Pow(2,8-[math]::Min(8,[math]::Max(0,$a.PrefixLength-$_)))
         }))
-        "$role  $($a.IP)/$($a.PrefixLength)   $mask   $($a.State)   SkipAsSource=$($a.SkipAsSource)"
+        "$role  $($a.IP)  $mask"
     }
-    $addresses.Lines = @("MAC $($nic.MAC)    GUID $($nic.ID)") + @($rows)
+    $addresses.Text = $rows -join '    '
+    $primary = @($nic.Addresses | Where-Object { !$_.SkipAsSource -and $_.State -eq 'Preferred' })
+    if ($primary.Count -eq 1) { $prefix.Text = "/ $($primary[0].PrefixLength)" }
+    if ($script:newRule -and $primary.Count -eq 1) {
+        $script:rule.prefix_length = $primary[0].PrefixLength
+        if ($primary[0].IP -eq '192.168.1.2' -and $primary[0].PrefixLength -eq 24) {
+            $dst.Text = '192.168.1.1/32'
+            $src.Text = '192.168.1.250'
+        } else {
+            $dst.Clear()
+            $src.Clear()
+        }
+    }
 }
-function Save-Editor {
-    if ($script:index -lt 0) { return }
-    $r = $script:rules[$script:index]
-    $r.name = $name.Text.Trim()
-    $r.enabled = $enabled.Checked
+function Get-Draft {
+    if ($adapter.SelectedIndex -lt 0) { throw '请选择 PLC 网卡' }
+    $r = $script:rule.PSObject.Copy()
+    $r.interface_id = $script:diag.Adapters[$adapter.SelectedIndex].ID
     $r.destination = $dst.Text.Trim()
     $r.source_ip = $src.Text.Trim()
-    $r.prefix_length = [int]$prefix.Value
     $r.manage_address = $manage.Checked
     $r.protocols = @(if ($tcp.Checked) { 'tcp' }; if ($udp.Checked) { 'udp' })
-    if ($adapter.SelectedIndex -ge 0) { $r.interface_id = $script:diag.Adapters[$adapter.SelectedIndex].ID }
-}
-function Select-Rule {
-    if ($list.SelectedIndex -lt 0) { return }
-    Save-Editor
-    $script:index = $list.SelectedIndex
-    $r = $script:rules[$script:index]
-    $name.Text = $r.name
-    $enabled.Checked = $r.enabled
-    $dst.Text = $r.destination
-    $src.Text = $r.source_ip
-    $prefix.Value = $r.prefix_length
-    $manage.Checked = $r.manage_address
-    $tcp.Checked = $r.protocols -contains 'tcp'
-    $udp.Checked = $r.protocols -contains 'udp'
-    $adapter.SelectedIndex = -1
-    for ($i=0; $i -lt $script:diag.Adapters.Count; $i++) {
-        if ($script:diag.Adapters[$i].ID.Trim('{}') -eq $r.interface_id.Trim('{}')) { $adapter.SelectedIndex = $i }
-    }
-}
-function Set-Rules($selected) {
-    $script:index = -1
-    $list.Items.Clear()
-    if (!$script:rules.Count) {
-        [void]$script:rules.Add([pscustomobject]@{name='PLC-LAN'; enabled=$true; destination=''; source_ip=''; prefix_length=24; protocols=@('tcp','udp'); interface_id=''; manage_address=$false; strict=$true})
-    }
-    foreach ($r in $script:rules) { [void]$list.Items.Add("$($r.name)    $($r.destination)") }
-    $list.SelectedIndex = $selected
+    return @{schema_version=1;enabled=$true;rules=@($r)}
 }
 function Read-Status {
     $script:diag = Invoke-Gateway '--diagnose'
     $d = $script:diag
-    $version.Text = "NetBird 0.86.1     /     NexBird $($d.Version)"
-    $status.Text = "  服务  $($d.Service)        VPN  $($d.VPN)        网关  $($d.State)"
-    $status.BackColor = switch ($d.State) {
-        'Healthy' { [Drawing.Color]::Honeydew }
-        'Disabled' { [Drawing.Color]::AliceBlue }
-        'Initializing' { [Drawing.Color]::LightYellow }
-        default { [Drawing.Color]::MistyRose }
+    $states = @{Healthy='网关已启用'; Disabled='网关已暂停'; Initializing='正在检查网关'; Blocked='已阻止转发'; ConfigurationError='配置异常'; Degraded='部分连接异常'}
+    $status.Text = $states[$d.State]
+    $status.ForeColor = switch ($d.State) {
+        'Healthy' { Color '#31C48D' }
+        'Disabled' { $ink }
+        default { $accent }
     }
-    $details.Text = @($d.Error,$d.LastError | Where-Object { $_ }) -join [Environment]::NewLine
-    if (!$details.Text) { $details.Text = '暂无错误记录。状态为上次检查结果，刷新可重新读取。' }
-    $apply.Enabled = $pause.Enabled = $restore.Enabled = $d.Admin
-    $hint.Text = if ($d.Admin) { '仅保护启用规则匹配的协议及目标。删减规则前，务必先撤销对应的资源授权。' }
-        else { '只读模式。需要修改时，请右键单击开始菜单中的设置程序，选择“以管理员身份运行”。' }
+    $vpn = if ($d.VPN -eq 'Connected') { '已连接' } else { $d.VPN }
+    $wan = @($d.Adapters | Where-Object { $_.Index -in $d.InternetRoutes.Index } | ForEach-Object { $_.Name })
+    $connection.Text = "服务 $($d.Service)     ·     VPN $vpn     ·     IPv4 出口  " + ($wan -join ', ')
+    $script:newRule = !$d.Config.rules.Count
+    $script:rule = if ($script:newRule) {
+        [pscustomobject]@{name='PLC-LAN';enabled=$true;destination='';source_ip='';prefix_length=24;protocols=@('tcp','udp');interface_id='';manage_address=$true;strict=$true}
+    } else { $d.Config.rules[0] }
+    $r = $script:rule
+    $complex = $d.Config.rules.Count -gt 1 -or !$r.enabled
+    $editable = $d.Admin -and !$complex -and $d.State -ne 'ConfigurationError'
+    $apply.Visible = $d.Admin
+    $apply.Enabled = $editable
+    $apply.Text = if ($d.Config.enabled) { '应用更改' } else { '启用网关' }
+    $elevate.Visible = !$d.Admin
+    $pause.Enabled = $d.Admin -and $d.Config.enabled
+    $restore.Enabled = $d.Admin
+    $check.Enabled = !$complex
+    foreach ($control in $adapter,$dst,$src,$tcp,$udp,$manage) { $control.Enabled = $editable }
+    $hint.ForeColor = $muted
+    $hint.Text = '仅对匹配的远程连接使用辅助 IP。本机仍使用原地址。'
+    if ($complex) { $hint.Text = "已配置 $($d.Config.rules.Count) 条规则。此处只读显示第一条，请用命令行管理完整策略。" }
+    if ($d.Error -or $d.RouteWarning) {
+        $hint.ForeColor = $accent
+        $hint.Text = @($d.RouteWarning,$d.Error) -join ' '
+    }
     $adapter.Items.Clear()
+    $candidates = @()
+    $selected = -1
     foreach ($nic in $d.Adapters) {
         $method = if ($nic.DHCP) { 'DHCP' } else { '静态' }
         $link = if ($nic.Up) { '已连接' } else { '断开' }
-        [void]$adapter.Items.Add("$($nic.Name)    #$($nic.Index)    $method    $link")
+        $i = $adapter.Items.Add("$($nic.Name)    ·    $method    ·    $link")
+        if ($nic.ID.Trim('{}') -eq $r.interface_id.Trim('{}')) { $selected = $i }
+        if ($nic.Up -and !$nic.DHCP -and $nic.Index -notin $d.InternetRoutes.Index -and
+            @($nic.Addresses | Where-Object { $_.Manual -and !$_.SkipAsSource -and $_.State -eq 'Preferred' -and $_.IP -eq '192.168.1.2' -and $_.PrefixLength -eq 24 }).Count -eq 1) { $candidates += $i }
     }
-    $script:rules = [Collections.ArrayList]::new()
-    foreach ($r in $d.Config.rules) { [void]$script:rules.Add($r) }
-    Set-Rules 0
+    if ($script:newRule -and $candidates.Count -eq 1) { $selected = $candidates[0] }
+    $dst.Text = $r.destination
+    $src.Text = $r.source_ip
+    $manage.Checked = $r.manage_address
+    $tcp.Checked = $r.protocols -contains 'tcp'
+    $udp.Checked = $r.protocols -contains 'udp'
+    $adapter.SelectedIndex = $selected
+    Show-Address
 }
 function Invoke-Change($action) {
     try {
         $policy = $null
         if ($action -in '--check','--apply') {
-            Save-Editor
-            $policy = @{schema_version=1;enabled=$true;rules=$script:rules.ToArray()}
+            $policy = Get-Draft
             Invoke-Gateway '--check' $policy
-            if ($action -eq '--check') { Show-Info '配置预检通过。地址冲突和实际路由仍需在应用时验证。'; return }
+            if ($action -eq '--check') { Show-Info '配置预检通过，仍需核实辅助地址未被占用。'; return }
         }
         $description = switch ($action) {
             '--pause' { '暂停资源转发，保留辅助地址。' }
-            '--restore' { '恢复上次有效配置，将替换全部规则。' }
-            '--apply' { '启用当前配置，将替换全部规则。' }
+            '--restore' { '恢复上次有效配置，替换全部规则。' }
+            '--apply' { "将 $($dst.Text) 的已选协议绑定到 $($src.Text)。请确认此地址已预留且无冲突。" }
         }
-        if (!(Confirm-Change "$description 将中断全部 NetBird 连接。删减保护范围可能导致 PLC 误用主地址。确认已检查管理端授权并继续？")) { return }
+        if (!(Confirm-Change "$description 将中断本机所有 NetBird 连接。请确认已核实管理端授权，删减规则可能恢复普通转发。继续？")) { return }
         $window.UseWaitCursor = $true
         Invoke-Gateway $action $policy
         Read-Status
-        Show-Info '操作已完成，请检查服务和网关状态。'
     } catch { Show-Info $_.Exception.Message } finally { $window.UseWaitCursor = $false }
 }
-$list.Add_SelectedIndexChanged({ Select-Rule })
 $adapter.Add_SelectedIndexChanged({ Show-Address })
-$new.Add_Click({
-    Save-Editor
-    [void]$script:rules.Add([pscustomobject]@{name="PLC-$($script:rules.Count+1)"; enabled=$true; destination=''; source_ip=''; prefix_length=24; protocols=@('tcp','udp'); interface_id=''; manage_address=$false; strict=$true})
-    Set-Rules ($script:rules.Count-1)
-})
-$delete.Add_Click({
-    if (Confirm-Change '从草稿删除本规则？应用后，原目标可能恢复普通转发。') {
-        $script:rules.RemoveAt($script:index)
-        Set-Rules 0
-    }
-})
-$refresh.Add_Click({ if (Confirm-Change '刷新会丢弃所有未应用的修改，是否继续？') { Read-Status } })
+$refresh.Add_Click({ Read-Status })
 $check.Add_Click({ Invoke-Change '--check' })
 $apply.Add_Click({ Invoke-Change '--apply' })
 $pause.Add_Click({ Invoke-Change '--pause' })
 $restore.Add_Click({ Invoke-Change '--restore' })
+$routes.Add_Click({
+    Show-Info (($script:diag | Select-Object Adapters,InternetRoutes,RouteWarning,Matches | ConvertTo-Json -Depth 6))
+})
+$about.Add_Click({ Show-Info "NexBird $($script:diag.Version)    /    NetBird 0.86.1" })
 $logs.Add_Click({
     try {
         $log = 'C:\ProgramData\NexBird\logs\gateway.log'
-        $details.Text = (Get-Content -LiteralPath $log -Encoding UTF8 -Tail 30) -join [Environment]::NewLine
-        $details.Select($details.TextLength,0)
-        $details.ScrollToCaret()
+        Show-Info ((Get-Content -LiteralPath $log -Encoding UTF8 -Tail 8) -join [Environment]::NewLine)
+    } catch { Show-Info $_.Exception.Message }
+})
+$elevate.Add_Click({
+    try {
+        Start-Process -FilePath $env:NEX_SETTINGS -Verb RunAs
+        $window.Close()
     } catch { Show-Info $_.Exception.Message }
 })
 Read-Status
