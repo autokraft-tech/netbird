@@ -211,7 +211,9 @@ func execute(action string) error {
 func main() {
 	if len(os.Args) == 1 {
 		if err := runForm(form); err != nil {
-			windows.MessageBox(0, windows.StringToUTF16Ptr("无法打开设置，请检查 Windows PowerShell 5.1 和本机安全策略。"), windows.StringToUTF16Ptr("NexBird"), windows.MB_ICONERROR)
+			if _, boxErr := windows.MessageBox(0, windows.StringToUTF16Ptr("无法打开设置，请检查 Windows PowerShell 5.1 和本机安全策略。"), windows.StringToUTF16Ptr("NexBird"), windows.MB_ICONERROR); boxErr != nil {
+				os.Exit(2)
+			}
 			os.Exit(1)
 		}
 		return

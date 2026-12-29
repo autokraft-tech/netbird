@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,7 +27,11 @@ func openService(write bool) (*mgr.Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer windows.CloseServiceHandle(manager)
+	defer func() {
+		if err := windows.CloseServiceHandle(manager); err != nil {
+			log.Printf("close service manager: %v", err)
+		}
+	}()
 	access := uint32(windows.SERVICE_QUERY_STATUS | windows.SERVICE_QUERY_CONFIG)
 	if write {
 		access |= windows.SERVICE_STOP | windows.SERVICE_START
@@ -140,7 +145,11 @@ func change(action string, c config.Config) error {
 	if err != nil {
 		return fmt.Errorf("锁定配置: %w", err)
 	}
-	defer windows.CloseHandle(lock)
+	defer func() {
+		if err := windows.CloseHandle(lock); err != nil {
+			log.Printf("close configuration lock: %v", err)
+		}
+	}()
 	s, err := openService(true)
 	if err != nil {
 		return err

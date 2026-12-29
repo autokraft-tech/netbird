@@ -54,7 +54,7 @@ function Assert-Official([string]$Path) {
 function Set-PolicyPermissions([string]$Path, [switch]$Private) {
     $acl = Get-Acl -LiteralPath $Path
     $sddl = 'O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
-    if (!$Private) { $sddl += '(A;OICI;0x1200a9;;;BU)' }
+    if (!$Private) { $sddl += '(A;OICI;0x1200a9;;;S-1-5-32-545)' }
     $acl.SetSecurityDescriptorSddlForm($sddl)
     Set-Acl -LiteralPath $Path -AclObject $acl
 }
