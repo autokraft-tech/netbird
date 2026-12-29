@@ -17,7 +17,8 @@ func fixture(t *testing.T) (manager, config.Config, *Adapter) {
 	a := &Adapter{ID: "{A1234567-0000-0000-0000-000000000000}", Name: "Ethernet 2", Up: true, Index: 4, dadEnabled: true, Addresses: []Address{{Manual: true, IP: netip.MustParseAddr("192.168.1.2"), State: "Preferred", PrefixLength: 24}}}
 	r := config.Rule{Name: "PLC", InterfaceID: "a1234567-0000-0000-0000-000000000000", Enabled: true, ManageAddress: true, Destination: "192.168.1.0/24", SourceIP: "192.168.1.250", PrefixLength: 24, Protocols: []string{"tcp", "udp"}, Strict: true}
 	m := manager{
-		list: func() ([]Adapter, error) { return []Adapter{*a}, nil },
+		exits: func() ([]Exit, error) { return []Exit{{Index: 7}}, nil },
+		list:  func() ([]Adapter, error) { return []Adapter{*a}, nil },
 		route: func(dst netip.Addr) (uint32, error) {
 			require.Equal(t, "192.168.1.1", dst.String(), "representative destination")
 			return 4, nil
@@ -142,6 +143,39 @@ func TestOwnership(t *testing.T) {
 				require.Error(t, err)
 			}
 			assert.Equal(t, original, a.Addresses, "restore original primary unchanged")
+		})
+	}
+}
+
+func TestWANProtection(t *testing.T) {
+	for _, scenario := range []string{"PLC default", "split route", "WAN drift", "lost route", "lookup failed"} {
+		t.Run(scenario, func(t *testing.T) {
+			m, c, a := fixture(t)
+			changed := false
+			m.exits = func() ([]Exit, error) {
+				if scenario == "lookup failed" {
+					return nil, errors.New("no route table")
+				}
+				if scenario == "lost route" {
+					return nil, nil
+				}
+				rows := []Exit{{Index: 7, Prefix: "0.0.0.0/0"}}
+				if scenario == "PLC default" {
+					rows[0].Index = a.Index
+				}
+				if scenario == "split route" {
+					rows = append(rows, Exit{Index: a.Index, Prefix: "128.0.0.0/1"})
+				}
+				if len(a.Addresses) > 1 {
+					changed = true
+					rows[0].Index = 8
+				}
+				return rows, nil
+			}
+			_, err := m.apply(c)
+			require.Error(t, err)
+			assert.Equal(t, scenario == "WAN drift", changed, "unsafe topology must block before creation")
+			assert.Len(t, a.Addresses, 1, "only the original address should remain")
 		})
 	}
 }

@@ -11,6 +11,7 @@ import (
 )
 
 type manager struct {
+	exits     func() ([]Exit, error)
 	list      func() ([]Adapter, error)
 	route     func(netip.Addr) (uint32, error)
 	primary   func(netip.Addr, uint32) (netip.Addr, error)
@@ -21,10 +22,11 @@ type manager struct {
 }
 
 func system() manager {
-	return manager{List, route, primary, addIP, removeIP, verifyPersistent, config.Dir}
+	return manager{InternetRoutes, List, route, primary, addIP, removeIP, verifyPersistent, config.Dir}
 }
 
 type plan struct {
+	exits     []Exit
 	iface     Adapter
 	secondary Address
 	dst       netip.Addr
@@ -77,6 +79,18 @@ func (m manager) inspect(r config.Rule) (plan, error) {
 	if !a.Up || a.Index == 0 {
 		return plan{}, errors.New("interface is down")
 	}
+	exits, err := m.exits()
+	if err != nil {
+		return plan{}, fmt.Errorf("读取 IPv4 出口路由: %w", err)
+	}
+	if len(exits) == 0 {
+		return plan{}, errors.New("未找到 IPv4 默认出口，请先检查 WAN 网卡")
+	}
+	for _, exit := range exits {
+		if exit.Index == a.Index {
+			return plan{}, fmt.Errorf("PLC 网卡存在 %s 出口路由，请先核实默认网关", exit.Prefix)
+		}
+	}
 	dst, err := destination(r.Destination)
 	if err != nil {
 		return plan{}, err
@@ -108,7 +122,7 @@ func (m manager) inspect(r config.Rule) (plan, error) {
 	if !ok || main.IP == src || main.SkipAsSource || main.State != "Preferred" {
 		return plan{}, errors.New("no independent preferred primary address")
 	}
-	p := plan{iface: a, dst: dst, original: ip}
+	p := plan{exits: exits, iface: a, dst: dst, original: ip}
 	if existing, ok := findAddress(a, src); ok {
 		p.secondary = existing
 		return p, ready(existing, r.PrefixLength)
@@ -252,6 +266,13 @@ func (m manager) confirm(p plan, o owner) error {
 	src, err := m.primary(p.dst, index)
 	if err != nil {
 		return err
+	}
+	after, err := m.exits()
+	if err != nil {
+		return err
+	}
+	if !slices.Equal(p.exits, after) {
+		return errors.New("添加辅助 IP 后 IPv4 出口发生变化，已中止配置")
 	}
 	if src != p.original {
 		return errors.New("automatic primary address changed")
