@@ -25,6 +25,7 @@ func New(ctx context.Context) *Engine {
 	e := &Engine{check: network.Check, pin: pin, active: make(map[*socket]flow)}
 	c, err := config.Load()
 	if err != nil {
+		log.Warn("NexBird: policy unavailable, IPv4 resource forwarding suspended")
 		record("ConfigurationError", flow{}, err)
 		return e
 	}

@@ -12,4 +12,3 @@
 
 4. 脚本检查签名、版本、服务路径和包内容，拒绝已有 NexBird 目录、同名设置程序或快捷方式。新建 C:\ProgramData\NexBird（SYSTEM 与 Administrators 完全控制，Users 只读），将原客户端与官方目录 JSON 快照存入其中仅管理员及 SYSTEM 可读的 backup。停服后原位替换客户端，原服务、账号、配置、托盘、驱动保持原有路径。Windows 防火墙仍由上游 uspfilter 的 WindowsInterfaceAllower 管理，安装脚本不额外放行端口。请在启停前后比对现场防火墙规则和安全产品对未签名程序的策略。
 5. 从开始菜单打开 NexBird Settings。确认已暂停，核对原 Peer 身份、VPN 和版本，选择 PLC 网卡、辅助地址和全部需保护的目标，检查后应用。确认状态与抓包，再逐条恢复实验路由。若存在签名、身份、地址或版本偏差，停止恢复路由，参阅 rollback.md。
-

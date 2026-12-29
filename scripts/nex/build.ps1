@@ -52,4 +52,3 @@ try {
     $env:GOOS, $env:GOARCH, $env:CGO_ENABLED = $original
     Pop-Location
 }
-

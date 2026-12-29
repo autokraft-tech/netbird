@@ -19,6 +19,7 @@ var journal struct {
 	sync.Mutex
 	last   map[string]time.Time
 	reason string
+	state  string
 }
 
 func record(state string, f flow, err error) {
@@ -37,7 +38,7 @@ func record(state string, f flow, err error) {
 		level = "error"
 	}
 	key := state + "|" + f.rule.Name + "|" + f.protocol
-	if now.Sub(journal.last[key]) < 5*time.Second {
+	if now.Sub(journal.last[key]) < 5*time.Second && (event != "state" || state == journal.state) {
 		return
 	}
 	if journal.last == nil || len(journal.last) > 1024 {
@@ -57,7 +58,10 @@ func record(state string, f flow, err error) {
 		entry["expected"] = f.rule.SourceIP
 		entry["actual"] = f.actual
 	}
-	if err := writeRecord(entry, state, journal.reason); err != nil {
+	if event == "state" || err != nil {
+		journal.state = state
+	}
+	if err := writeRecord(entry, journal.state, journal.reason); err != nil {
 		log.Debugf("NexBird: write diagnostics: %v", err)
 	}
 }

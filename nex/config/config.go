@@ -65,7 +65,7 @@ func validateRule(r Rule) error {
 		return errors.New("invalid adapter GUID")
 	}
 	p := prefix(r.Destination)
-	if !validIP(p.Addr()) || p != p.Masked() || p.Bits() < 1 {
+	if !validIP(p.Addr()) || p != p.Masked() || p.Bits() < 1 || p.Contains(netip.MustParseAddr("127.0.0.1")) {
 		return errors.New("invalid IPv4 destination")
 	}
 	src, err := netip.ParseAddr(r.SourceIP)
