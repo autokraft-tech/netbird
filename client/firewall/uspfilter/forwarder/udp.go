@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"strconv"
+	"net/netip"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -122,7 +122,9 @@ func (f *udpForwarder) cleanup() {
 				idle.conn.ep.Close()
 
 				f.Lock()
-				delete(f.conns, idle.id)
+				if f.conns[idle.id] == idle.conn {
+					delete(f.conns, idle.id)
+				}
 				f.Unlock()
 
 				if f.logger.Enabled(nblog.LevelTrace) {
@@ -162,8 +164,8 @@ func (f *Forwarder) handleUDP(r *udp.ForwarderRequest) bool {
 		}
 	}()
 
-	dstAddr := net.JoinHostPort(f.determineDialAddr(id.LocalAddress).String(), strconv.Itoa(int(id.LocalPort)))
-	outConn, err := (&net.Dialer{}).DialContext(f.ctx, "udp", dstAddr)
+	dstAddr := netip.AddrPortFrom(f.determineDialAddr(id.LocalAddress), id.LocalPort)
+	outConn, err := f.gateway.Dial(f.ctx, "udp", dstAddr)
 	if err != nil {
 		f.logger.Debug2("forwarder: UDP dial error for %v: %v", epID(id), err)
 		// Connecting the socket is the route lookup. Like TCP, a destination the host can't look up
@@ -266,12 +268,18 @@ func (f *Forwarder) proxyUDP(ctx context.Context, pConn *udpPacketConn, id stack
 	// outbound->inbound: copy from pConn.conn to pConn.outConn
 	go func() {
 		defer wg.Done()
+		if f.gateway != nil {
+			defer cancel()
+		}
 		txBytes, outboundErr = pConn.copy(ctx, pConn.conn, pConn.outConn, &f.udpForwarder.bufPool, "outbound->inbound")
 	}()
 
 	// inbound->outbound: copy from pConn.outConn to pConn.conn
 	go func() {
 		defer wg.Done()
+		if f.gateway != nil {
+			defer cancel()
+		}
 		rxBytes, inboundErr = pConn.copy(ctx, pConn.outConn, pConn.conn, &f.udpForwarder.bufPool, "inbound->outbound")
 	}()
 
@@ -296,7 +304,9 @@ func (f *Forwarder) proxyUDP(ctx context.Context, pConn *udpPacketConn, id stack
 	}
 
 	f.udpForwarder.Lock()
-	delete(f.udpForwarder.conns, id)
+	if f.udpForwarder.conns[id] == pConn {
+		delete(f.udpForwarder.conns, id)
+	}
 	f.udpForwarder.Unlock()
 
 	f.sendUDPEvent(nftypes.TypeEnd, pConn.flowID, id, uint64(rxBytes), uint64(txBytes), rxPackets, txPackets)
