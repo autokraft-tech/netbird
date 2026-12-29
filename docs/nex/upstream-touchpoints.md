@@ -17,6 +17,6 @@
 - 基线为 dbbf6a730b75af45b6b62b0805b5ed6b14f14048。新增 client/internal/nex 的两个构建入口隔离普通拨号和 Windows 定制引擎。代理镜像不复制根目录 nex，普通转发器直接导入定制包会导致代理构建失败。修复后代理端到端测试已通过。
 - nex/config、binding、network、settings 分别管理策略、套接字、地址归属及出口检查、设置与诊断。设置默认开启协议、地址管理与严格保护。首次安装保持暂停。配置变更需管理员确认。
 - packaging/nex 与 scripts/nex 负责构建、校验、更新和恢复。独立安装器与卸载器只对隐式 Restricted 的子进程指定 RemoteSigned。卸载只删除已确认归属的地址和已登记文件。
-- Windows 窗口测试从同一会话调用 IsWindowVisible，避免系统账户临时编译 C#。常规验证保留 Windows 原版和定制两种构建，跨平台检查改为 -CrossPlatform 显式触发。
+- Windows 用户桌面通过 IsWindowVisible 检查普通窗口和模态窗口。系统服务会话 0 没有用户桌面，验证实际启动参数和离屏像素。两种环境均检查隐藏窗口回归。常规验证保留 Windows 原版和定制两种构建，跨平台检查改为 -CrossPlatform 显式触发。
 - .github/workflows 新增 nexbird-windows.yml 运行定制测试及安装包自检。golangci-lint.yml 对定制主线仅选择 Windows Go 检查，保留拼写检查。golang-test-linux、golang-test-darwin、golang-test-freebsd、mobile-build-validation、wasm-build-validation、reverse-proxy-e2e、release、release-scripts-test、install-script-test 和 test-homebrew-cask 仅排除目标为 nexbird/stable 的 PR。保留其他目标、推送和标签触发规则。
 - 用户授权按 Windows 工业客户端范围配置 fork。未修订官方仓库、分支保护或签名配置。升级前按 [同步指南](upstream/AGENTS.md) 逐项复核。真实 VM 的升级、出口切换、ADS 通知和重启后卸载仍待验证。

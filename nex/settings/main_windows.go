@@ -165,13 +165,21 @@ func diagnose() report {
 }
 
 func runForm(script string) error {
-	system, err := windows.GetSystemDirectory()
+	cmd, err := formCommand(script)
 	if err != nil {
 		return err
 	}
+	return cmd.Run()
+}
+
+func formCommand(script string) (*exec.Cmd, error) {
+	system, err := windows.GetSystemDirectory()
+	if err != nil {
+		return nil, err
+	}
 	self, err := os.Executable()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	shell := filepath.Join(system, "WindowsPowerShell", "v1.0")
 	const bootstrap = "$ErrorActionPreference='Stop';$env:PSModulePath=[IO.Path]::Combine($PSHOME,'Modules');$reader=[IO.StreamReader]::new([Console]::OpenStandardInput(),[Text.Encoding]::UTF8); & ([scriptblock]::Create($reader.ReadToEnd()))"
@@ -182,7 +190,7 @@ func runForm(script string) error {
 	// SW_HIDE also hides the first WinForms dialog. Suppress only the console.
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
 	cmd.Stderr = os.Stderr
-	return cmd.Run()
+	return cmd, nil
 }
 
 func execute(action string) error {

@@ -146,8 +146,34 @@ $dialog.Text = "NexBird test"
 $dialog.StartPosition = 'Manual'
 $dialog.Location = [Drawing.Point]::new(-30000,-30000)
 `
-	// A service window station has no interactive desktop for modal dialogs.
-	// Exercise the same first native window and visibility check there.
+	// Session zero has no user desktop. Verify the launch flags and real
+	// offscreen painting there, and exercise that path on desktop runs too.
+	const render = `
+$dialog.BackColor = [Drawing.Color]::Orange
+$bitmap = [Drawing.Bitmap]::new($dialog.Width, $dialog.Height)
+try {
+    $dialog.DrawToBitmap($bitmap, [Drawing.Rectangle]::new(0,0,$dialog.Width,$dialog.Height))
+    if (!$dialog.IsHandleCreated -or $bitmap.GetPixel(100,100).ToArgb() -ne $dialog.BackColor.ToArgb()) {
+        throw 'The window did not render'
+    }
+} finally {
+    $bitmap.Dispose()
+    $dialog.Dispose()
+}
+`
+	cmd, err := formCommand(probe + render)
+	require.NoError(t, err)
+	require.NotNil(t, cmd.SysProcAttr)
+	require.False(t, cmd.SysProcAttr.HideWindow, "SW_HIDE suppresses the first window")
+	require.NotZero(t, cmd.SysProcAttr.CreationFlags&windows.CREATE_NO_WINDOW, "suppress only the console")
+	require.NoError(t, cmd.Run(), "render a native form offscreen")
+	var session uint32
+	require.NoError(t, windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &session))
+	if session == 0 {
+		t.Log("Service session verified startup and rendering. Native visibility requires a desktop.")
+		return
+	}
+
 	const modeless = `
 $dialog.Show()
 [Windows.Forms.Application]::DoEvents()
@@ -155,20 +181,16 @@ $script:visible = Test-Window
 $dialog.Close()
 `
 	const desktop = `
-if ([Windows.Forms.SystemInformation]::UserInteractive) {
-    $timer = [Windows.Forms.Timer]::new()
-    $timer.Interval = 100
-    $timer.Add_Tick({
-        $timer.Stop()
-        $script:visible = Test-Window
-        $dialog.Close()
-    })
-    $timer.Start()
-    [void]$dialog.ShowDialog()
-    $timer.Dispose()
-} else {
-` + modeless + `
-}
+$timer = [Windows.Forms.Timer]::new()
+$timer.Interval = 100
+$timer.Add_Tick({
+    $timer.Stop()
+    $script:visible = Test-Window
+    $dialog.Close()
+})
+$timer.Start()
+[void]$dialog.ShowDialog()
+$timer.Dispose()
 `
 	const check = `
 $dialog.Dispose()
