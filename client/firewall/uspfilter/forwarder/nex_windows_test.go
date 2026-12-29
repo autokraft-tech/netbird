@@ -18,7 +18,7 @@ import (
 	"gvisor.dev/gvisor/pkg/waiter"
 
 	nblog "github.com/netbirdio/netbird/client/firewall/uspfilter/log"
-	"github.com/netbirdio/netbird/nex/binding"
+	"github.com/netbirdio/netbird/client/internal/nex"
 )
 
 func TestNexBirdUDPReuseAndEviction(t *testing.T) {
@@ -34,7 +34,7 @@ func TestNexBirdUDPReuseAndEviction(t *testing.T) {
 		require.NoError(t, logger.Stop(ctx))
 	})
 	flows := &recordingFlowLogger{}
-	f := &Forwarder{ctx: t.Context(), gateway: &binding.Engine{}, logger: logger, flowLogger: flows, udpForwarder: newUDPForwarder(1500, logger, flows)}
+	f := &Forwarder{ctx: t.Context(), gateway: &nex.Gateway{}, logger: logger, flowLogger: flows, udpForwarder: newUDPForwarder(1500, logger, flows)}
 	defer f.udpForwarder.Stop()
 	id := stack.TransportEndpointID{RemoteAddress: addrFromNetipAddr(netip.MustParseAddr("100.64.0.1")), RemotePort: 40001, LocalAddress: addrFromNetipAddr(netip.MustParseAddr("192.168.1.1")), LocalPort: 48899}
 	out, err := net.DialUDP("udp4", nil, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9})

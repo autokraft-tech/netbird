@@ -38,9 +38,10 @@ try {
     $checks = @{
         "$forwarder/tcp.go" = @('f.determineDialAddr(id.LocalAddress)', 'f.egressesOverlay(dialIP)', 'f.gateway.Dial(f.ctx, "tcp", dialAddr)')
         "$forwarder/udp.go" = @('f.determineDialAddr(id.LocalAddress)', 'f.gateway.Dial(f.ctx, "udp", dstAddr)')
-        "$forwarder/forwarder.go" = @('binding.New(ctx)', 'tcp.NewForwarder(s, receiveWindow, maxInFlight, f.handleTCP)', 'udp.NewForwarder(s, f.handleUDP)')
-        'client/internal/updater/supported_windows.go' = @('return !version.Industrial')
-        'client/firewall/uspfilter/filter.go' = @('version.Industrial && m.disableServerRoutes')
+        "$forwarder/forwarder.go" = @('nex.New(ctx)', 'tcp.NewForwarder(s, receiveWindow, maxInFlight, f.handleTCP)', 'udp.NewForwarder(s, f.handleUDP)')
+        'client/internal/updater/supported_windows.go' = @('return !nex.Industrial')
+        'client/firewall/uspfilter/filter.go' = @('nex.Industrial && m.disableServerRoutes')
+        'client/internal/nex/custom_windows.go' = @('binding.New(ctx)', 'const Industrial = true')
         'nex/binding/engine_test.go' = @('func TestTCPSource(', 'func TestUDPSourceAndRevocation(', 'func TestNoFallback(')
     }
     foreach ($path in $checks.Keys) {
