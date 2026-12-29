@@ -159,7 +159,12 @@ func change(action string, c config.Config) error {
 			return err
 		}
 	case "--pause":
-		c = config.Config{SchemaVersion: 1}
+		c, err = config.Load()
+		if err != nil {
+			// A damaged policy must not prevent a deliberate stop.
+			c = config.Config{SchemaVersion: 1}
+		}
+		c.Enabled = false
 	case "--apply":
 		if !c.Enabled {
 			return errors.New("暂停转发需单独确认")

@@ -161,6 +161,7 @@ function Show-Address {
     $addresses.Text = $rows -join '    '
     $primary = @($nic.Addresses | Where-Object { !$_.SkipAsSource -and $_.State -eq 'Preferred' })
     if ($primary.Count -eq 1) { $prefix.Text = "/ $($primary[0].PrefixLength)" }
+    if ($script:newRule -and $primary.Count -ne 1) { $dst.Clear(); $src.Clear() }
     if ($script:newRule -and $primary.Count -eq 1) {
         $script:rule.prefix_length = $primary[0].PrefixLength
         if ($primary[0].IP -eq '192.168.1.2' -and $primary[0].PrefixLength -eq 24) {
@@ -174,6 +175,7 @@ function Show-Address {
 }
 function Get-Draft {
     if ($adapter.SelectedIndex -lt 0) { throw '请选择 PLC 网卡' }
+    if ($script:diag.Config.rules.Count -gt 1) { throw '请用命令行提交完整规则集' }
     $r = $script:rule.PSObject.Copy()
     $r.interface_id = $script:diag.Adapters[$adapter.SelectedIndex].ID
     $r.destination = $dst.Text.Trim()
@@ -187,6 +189,7 @@ function Read-Status {
     $d = $script:diag
     $states = @{Healthy='网关已启用'; Disabled='网关已暂停'; Initializing='正在检查网关'; Blocked='已阻止转发'; ConfigurationError='配置异常'; Degraded='部分连接异常'}
     $status.Text = $states[$d.State]
+    if ($d.RouteWarning) { $status.Text = '请检查网络出口' }
     $status.ForeColor = switch ($d.State) {
         'Healthy' { Color '#31C48D' }
         'Disabled' { $ink }
@@ -217,6 +220,7 @@ function Read-Status {
         $hint.ForeColor = $accent
         $hint.Text = @($d.RouteWarning,$d.Error) -join ' '
     }
+    if ($d.RouteWarning) { $status.ForeColor = $accent }
     $adapter.Items.Clear()
     $candidates = @()
     $selected = -1

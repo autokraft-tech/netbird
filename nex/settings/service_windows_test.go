@@ -109,6 +109,10 @@ $dst.Text = '192.168.1.0/24'
 $udp.Checked = $false
 $r = (Get-Draft).rules[0]
 if ($r.name -ne $script:rule.name -or $r.interface_id -ne '{A123}' -or $r.protocols.Count -ne 1 -or $r.protocols[0] -ne 'tcp') { throw 'rule corrupted' }
+$script:diag.Config.rules = @($r,$r)
+$refused = $false
+try { Get-Draft } catch { $refused = $true }
+if (!$refused) { throw 'multi-rule configuration would be overwritten' }
 $window.Dispose()
 `
 	require.NoError(t, runForm(body+exercise), "PowerShell/WinForms offline smoke test")

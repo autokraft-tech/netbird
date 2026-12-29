@@ -195,6 +195,9 @@ func execute(action string) error {
 		if err := dec.Decode(&c); err != nil {
 			return err
 		}
+		if dec.Decode(new(any)) != io.EOF {
+			return errors.New("只接受一份完整配置")
+		}
 		if action == "--check" {
 			return validate(c)
 		}
