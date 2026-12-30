@@ -1,0 +1,30 @@
+name: NexBird Windows
+on:
+  pull_request:
+    branches: ['nexbird/stable']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nex-windows-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gateway:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Test Windows gateway and forwarding
+        shell: pwsh
+        run: ./scripts/nex/test.ps1
+      - name: Build and verify installer and uninstaller without deployment
+        shell: pwsh
+        run: ./scripts/nex/package.ps1

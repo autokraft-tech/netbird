@@ -33,6 +33,7 @@ import (
 	"github.com/netbirdio/netbird/client/iface/wgbackend"
 	nbid "github.com/netbirdio/netbird/client/internal/acl/id"
 	nftypes "github.com/netbirdio/netbird/client/internal/netflow/types"
+	"github.com/netbirdio/netbird/client/internal/nex"
 	"github.com/netbirdio/netbird/client/internal/statemanager"
 )
 
@@ -520,7 +521,7 @@ func (m *Manager) determineRouting() error {
 	}
 
 	switch {
-	case disableUspRouting:
+	case disableUspRouting || (nex.Industrial && m.disableServerRoutes):
 		m.routingEnabled.Store(false)
 		m.nativeRouter.Store(false)
 		log.Info("userspace routing is disabled")

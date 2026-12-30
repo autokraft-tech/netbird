@@ -27,6 +27,7 @@ import (
 	"github.com/netbirdio/netbird/client/iface/wgaddr"
 	"github.com/netbirdio/netbird/client/iface/wgbackend"
 	nftypes "github.com/netbirdio/netbird/client/internal/netflow/types"
+	"github.com/netbirdio/netbird/client/internal/nex"
 )
 
 const (
@@ -48,6 +49,7 @@ type IFace interface {
 }
 
 type Forwarder struct {
+	gateway    *nex.Gateway
 	logger     *nblog.Logger
 	flowLogger nftypes.FlowLogger
 	// ruleIdMap is used to store the rule ID for a given connection
@@ -146,6 +148,7 @@ func New(iface IFace, logger *nblog.Logger, flowLogger nftypes.FlowLogger, netst
 
 	ctx, cancel := context.WithCancel(context.Background())
 	f := &Forwarder{
+		gateway:       nex.New(ctx),
 		logger:        logger,
 		flowLogger:    flowLogger,
 		stack:         s,

@@ -2,6 +2,7 @@ name: Test Homebrew cask
 
 on:
   pull_request:
+    branches-ignore: ['nexbird/stable']
     paths:
       - "client/ui/netbird-ui.rb.tmpl"
       - ".github/scripts/test-homebrew-cask.sh"

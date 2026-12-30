@@ -12,6 +12,43 @@ This file applies to the whole repository, and is the single source of truth for
 agent guidance here. `CLAUDE.md` is a one-line pointer to it — keep the guidance
 in this file, not duplicated there.
 
+## NexBird fork workflow
+
+- In `autokraft-tech/netbird`, **`nexbird/stable` is the NexBird mainline**.
+  Branch from it for customization and explicitly target it in fork PRs.
+  Keep it when cleaning up merged feature branches.
+- Reserve `origin/main` for fast-forward synchronization with
+  `upstream/main` at `netbirdio/netbird`. Check remote URLs and ancestry
+  before syncing. Stop on divergence. Never put NexBird commits on `main`
+  or push to the official repository.
+- Keep extensions under `nex/`, `scripts/nex/`, `packaging/nex/` and
+  `docs/nex/`. Prefer existing extension points and isolate the minimum
+  upstream hooks. Maintain `docs/nex/upstream-touchpoints.md` and test
+  both the stock build and the Windows `nexbird` build.
+- Evaluate upstream changes separately from mirror sync. Follow
+  `docs/nex/upstream-maintenance.md` to review a pinned revision and run
+  `scripts/nex/verify-upstream-integration.ps1` in isolation. Open an
+  integration PR into `nexbird/stable` only after reviewing forwarding,
+  ACL, update and failure paths. Never auto-merge a mirror update.
+
+### Windows industrial client scope
+
+- Before syncing upstream or updating a base, read
+  [the upstream sync guide](docs/nex/upstream/AGENTS.md). Record the base,
+  touched hooks, workflow changes and evidence in
+  [the change log](docs/nex/upstream-touchpoints.md).
+- For PRs targeting `nexbird/stable`, the product is the Windows amd64
+  industrial communication client. Run Windows stock and tagged tests,
+  Windows lint, packaging checks and relevant repository hygiene checks.
+  Linux, macOS, FreeBSD, mobile, Wasm, server and release jobs are outside
+  routine fork validation. Keep shared code portable. Use cross-platform
+  verification only for a specific integration risk or explicit request.
+- Group related changes, inspect the full diff and run checks locally before
+  pushing. Update the existing PR once per verified change set. Avoid empty
+  commits, speculative retries and repeated pushes to trigger CI.
+- Keep build selection in `client/internal/nex`. Only the Windows tagged
+  build may import the industrial modules from the shared forwarding path.
+
 ## Contents
 
 - [STOP and ask the user before](#stop-and-ask-the-user-before)
